@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import id.ht.offline.R
 import id.ht.offline.audio.AudioEngine
 import id.ht.offline.audio.AudioRoute
 import id.ht.offline.audio.AudioRouter
@@ -54,6 +55,9 @@ data class HtUiState(
     val btName: String? = null,
     /** true = selalu pakai mic HP walau output-nya TWS/headset. */
     val phoneMic: Boolean = false,
+    /** Pengaturan khusus TWS. */
+    val twsModeButton: Boolean = true,
+    val modeVoice: Boolean = true,
 )
 
 /** Jembatan sederhana antara service dan UI. */
@@ -72,7 +76,7 @@ object HtRuntime {
  * Mode telepon: mic terus aktif, suara hanya dikirim saat terdeteksi bicara, semua orang
  * bisa bicara bersamaan (dicampur di penerima), tidak ikut aturan giliran.
  */
-class HtEngine(context: Context, val channel: Int) : NearbyTransport.Listener {
+class HtEngine(private val context: Context, val channel: Int) : NearbyTransport.Listener {
     private val prefs = Prefs(context)
     private val myId = prefs.myId
     private val myName = prefs.name.ifBlank { "HP-${myId % 1000}" }
@@ -80,6 +84,9 @@ class HtEngine(context: Context, val channel: Int) : NearbyTransport.Listener {
     private val audio = AudioEngine()
     private val transport = NearbyTransport(context, myId, myName, channel, this)
     private val main = Handler(Looper.getMainLooper())
+    private val twsButton = TwsButton(context) { main.post { toggleModeFromTws() } }
+    private val voicePtt by lazy { loadPcm(R.raw.voice_ptt) }
+    private val voiceOpenMic by lazy { loadPcm(R.raw.voice_open_mic) }
 
     private class Member(
         var name: String,
@@ -129,13 +136,17 @@ class HtEngine(context: Context, val channel: Int) : NearbyTransport.Listener {
             routes = knownRoutes,
             btName = router.bluetoothName(),
             phoneMic = prefs.phoneMic,
+            twsModeButton = prefs.twsModeButton,
+            modeVoice = prefs.modeVoice,
         )
+        updateTwsButton()
         if (mode == TalkMode.OPEN_MIC) startOpenMic()
         main.post(tick)
     }
 
     fun stop() {
         main.removeCallbacksAndMessages(null)
+        twsButton.release()
         if (transmitting) {
             transmitting = false
             audio.stopTx()
@@ -161,6 +172,41 @@ class HtEngine(context: Context, val channel: Int) : NearbyTransport.Listener {
         if (newMode == TalkMode.OPEN_MIC) startOpenMic()
         HtRuntime.state.update { it.copy(mode = newMode) }
         sendHello() // kabari yang lain soal mode baru
+        // Pengumuman suara: berguna saat memakai TWS dan layar tidak dilihat.
+        if (prefs.modeVoice && HtRuntime.state.value.route == AudioRoute.BLUETOOTH) {
+            audio.playTone(if (newMode == TalkMode.PTT) voicePtt else voiceOpenMic)
+        }
+    }
+
+    // ---------------------------------------------------------------- pengaturan TWS
+
+    private fun toggleModeFromTws() {
+        if (!prefs.twsModeButton || HtRuntime.state.value.route != AudioRoute.BLUETOOTH) return
+        setMode(if (mode == TalkMode.PTT) TalkMode.OPEN_MIC else TalkMode.PTT)
+    }
+
+    fun setTwsModeButton(value: Boolean) {
+        prefs.twsModeButton = value
+        HtRuntime.state.update { it.copy(twsModeButton = value) }
+        updateTwsButton()
+    }
+
+    fun setModeVoice(value: Boolean) {
+        prefs.modeVoice = value
+        HtRuntime.state.update { it.copy(modeVoice = value) }
+    }
+
+    /** Tombol TWS hanya ditangkap saat TWS dipakai dan fiturnya menyala. */
+    private fun updateTwsButton() {
+        twsButton.setActive(prefs.twsModeButton && HtRuntime.state.value.route == AudioRoute.BLUETOOTH)
+    }
+
+    /** Klip suara mentah: PCM 16-bit little-endian, 48 kHz mono. */
+    private fun loadPcm(res: Int): ShortArray {
+        val bytes = context.resources.openRawResource(res).use { it.readBytes() }
+        val out = ShortArray(bytes.size / 2)
+        java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(out)
+        return out
     }
 
     fun toggleMute() {
@@ -493,6 +539,7 @@ class HtEngine(context: Context, val channel: Int) : NearbyTransport.Listener {
             prefs.route = route
             HtRuntime.state.update { it.copy(route = route) }
             restartOpenMicIfRunning()
+            updateTwsButton()
         } else {
             setStatus("${route.label} tidak tersedia")
         }
@@ -522,6 +569,7 @@ class HtEngine(context: Context, val channel: Int) : NearbyTransport.Listener {
         }
         HtRuntime.state.update { it.copy(route = next, routes = routes, btName = btName) }
         if (next != current) restartOpenMicIfRunning()
+        updateTwsButton()
     }
 
     /** Pesan singkat di bawah LCD, hilang sendiri setelah 3 detik. */

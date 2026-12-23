@@ -38,6 +38,7 @@
 </p>
 
 - **Pilih suara dan mic**: loudspeaker, earpiece, headset kabel, atau TWS. Mic bisa pakai mic TWS/headset atau mic HP. TWS yang baru tersambung otomatis dipakai.
+- **Khusus TWS**: tekan play/pause di TWS untuk pindah PTT ↔ Open Mic, dengan pengumuman suara "Push To Talk aktif" / "Open Mic aktif". Pengaturannya hanya muncul saat memakai TWS.
 - **Daftar anggota**: siapa saja di channel, terhubung langsung atau lewat relay, siapa yang sedang bicara, mode PTT/Telepon, dan siapa yang mic-nya mati.
 - **LOCK**: layar tetap menyala, semua tombol terkunci, panel notifikasi tidak bisa dibuka. Tahan LOCK 2 detik untuk membuka. PTT lewat tombol volume tetap bisa.
 
@@ -93,6 +94,9 @@ Hasilnya ada di `app/src/test/snapshots/images`; salin ke `docs/screenshots`.
 8. Mode Telepon dengan headset/TWS: dua orang bicara bersamaan, keduanya terdengar.
 9. Mode Telepon di loudspeaker: tidak ada gema/dengung; mic berhenti mengirim saat suara masuk.
 10. Campuran: A di mode PTT, B di mode Telepon. Keduanya saling dengar.
+
+### Suara pengumuman
+`res/raw/voice_ptt.pcm` dan `voice_open_mic.pcm`: PCM 16-bit little-endian, 48 kHz mono. Dibuat dengan ElevenLabs (suara "Dila"), lalu dirapikan dengan ffmpeg (potong hening, samakan volume).
 
 ### Belum ada
 Enkripsi, PTT dari tombol headset/TWS, panggilan pribadi, riwayat.

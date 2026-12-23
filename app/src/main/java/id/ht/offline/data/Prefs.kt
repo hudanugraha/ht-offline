@@ -39,6 +39,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("volumePtt", true)
         set(v) = sp.edit().putBoolean("volumePtt", v).apply()
 
+    /** Tombol play/pause di TWS mengganti mode PTT ↔ Telepon. */
+    var twsModeButton: Boolean
+        get() = sp.getBoolean("twsModeButton", true)
+        set(v) = sp.edit().putBoolean("twsModeButton", v).apply()
+
+    /** Suara "Push To Talk aktif" / "Open Mic aktif" saat mode berganti ketika memakai TWS. */
+    var modeVoice: Boolean
+        get() = sp.getBoolean("modeVoice", true)
+        set(v) = sp.edit().putBoolean("modeVoice", v).apply()
+
     var rogerBeep: Boolean
         get() = sp.getBoolean("rogerBeep", true)
         set(v) = sp.edit().putBoolean("rogerBeep", v).apply()

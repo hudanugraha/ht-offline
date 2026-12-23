@@ -19,12 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -109,7 +113,8 @@ internal fun AudioSheet(state: HtUiState, onDismiss: () -> Unit) {
 
 @Composable
 internal fun AudioSheetContent(state: HtUiState) {
-    Column {
+    // Bisa digulir: di HP layar pendek isinya lebih tinggi dari layar.
+    Column(Modifier.verticalScroll(rememberScrollState())) {
         Text("Suara", fontSize = 17.sp, fontWeight = FontWeight.Bold)
 
         SectionLabel("OUTPUT · DENGAR LEWAT")
@@ -168,6 +173,54 @@ internal fun AudioSheetContent(state: HtUiState) {
                 color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
             )
         }
+
+        // Pengaturan khusus TWS: hanya muncul saat suara lewat TWS.
+        if (state.route == AudioRoute.BLUETOOTH) {
+            SectionLabel("TOMBOL TWS")
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Card),
+            ) {
+                SheetSwitch(
+                    title = "Pause = ganti mode",
+                    subtitle = "Tekan play/pause di TWS untuk pindah PTT ↔ Open Mic",
+                    checked = state.twsModeButton,
+                ) { HtRuntime.engine?.setTwsModeButton(it) }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(Color(0xFF3A3D42)))
+                SheetSwitch(
+                    title = "Umumkan mode",
+                    subtitle = "Suara \"Push To Talk aktif\" / \"Open Mic aktif\" saat mode berganti",
+                    checked = state.modeVoice,
+                ) { HtRuntime.engine?.setModeVoice(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetSwitch(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = TextMain)
+            Text(subtitle, fontSize = 12.sp, color = TextDim)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFF0C2A17),
+                checkedTrackColor = Green,
+                uncheckedThumbColor = Color(0xFF9AA0A8),
+                uncheckedTrackColor = Color(0xFF3A3D42),
+                uncheckedBorderColor = Color(0xFF5A5D63),
+            ),
+        )
     }
 }
 
