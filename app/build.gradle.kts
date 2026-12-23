@@ -17,8 +17,8 @@ android {
         // Android 10+: encoder Opus bawaan (MediaCodec) baru tersedia mulai API 29.
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1-prototype"
+        versionCode = 2
+        versionName = "0.2-prototype"
     }
 
     buildTypes {
