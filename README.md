@@ -1,44 +1,98 @@
-# HT Di jalan (prototipe PTT)
+<p align="center">
+  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png" width="96" alt="Ikon HT Di jalan">
+</p>
 
-Walkie-talkie Android tanpa internet, lewat Google Nearby Connections (mesh `P2P_CLUSTER`).
+<h1 align="center">HT Di jalan</h1>
 
-## Syarat HP
-- Android 10 ke atas (encoder Opus bawaan baru ada mulai Android 10)
+<p align="center">
+  Walkie-talkie di HP Android yang jalan <b>tanpa internet</b>.<br>
+  HP saling tersambung langsung lewat Bluetooth dan Wi-Fi, membentuk jaringan sendiri.
+</p>
+
+<p align="center">
+  <a href="https://github.com/hudanugraha/ht-offline/releases/latest"><b>⬇ Unduh APK terbaru</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/ptt_receive.png" width="200" alt="Menerima suara di mode PTT">
+  <img src="docs/screenshots/ptt_talk.png" width="200" alt="Bicara di mode PTT">
+  <img src="docs/screenshots/telepon.png" width="200" alt="Mode Telepon dengan TWS">
+</p>
+
+## Fitur
+
+- **Tanpa internet dan tanpa server.** Tiap HP ikut meneruskan suara (relay), jadi kalau satu orang pergi, yang lain tetap tersambung.
+- **Dua mode bicara**
+  - **PTT**: tahan tombol untuk bicara, satu orang dalam satu waktu, ada roger beep. Bisa juga pakai tombol volume.
+  - **Telepon**: mic terus aktif seperti telepon grup. Suara hanya dikirim saat kamu bicara, dan semua bisa bicara bersamaan.
+- **16 channel.** Ganti dengan CH ▲ / CH ▼.
+- **Tampilan seperti HT asli**: LCD dengan angka 7-segmen, meter MIC dan RX yang bergerak, lampu RX/TX, baterai.
+  - ▼ NAMA = suara masuk, ▲ KAMU = kamu sedang bicara.
+- **Pemberitahuan** saat ada yang masuk, keluar, atau terputus dari channel.
+- **Tetap jalan saat layar mati**, dengan notifikasi dan tombol mute.
+
+<p align="center">
+  <img src="docs/screenshots/panel_suara.png" width="200" alt="Panel pilihan suara">
+  <img src="docs/screenshots/daftar_anggota.png" width="200" alt="Daftar anggota channel">
+  <img src="docs/screenshots/lock.png" width="200" alt="Layar terkunci">
+</p>
+
+- **Pilih suara dan mic**: loudspeaker, earpiece, headset kabel, atau TWS. Mic bisa pakai mic TWS/headset atau mic HP. TWS yang baru tersambung otomatis dipakai.
+- **Daftar anggota**: siapa saja di channel, terhubung langsung atau lewat relay, siapa yang sedang bicara, mode PTT/Telepon, dan siapa yang mic-nya mati.
+- **LOCK**: layar tetap menyala, semua tombol terkunci, panel notifikasi tidak bisa dibuka. Tahan LOCK 2 detik untuk membuka. PTT lewat tombol volume tetap bisa.
+
+## Cara pakai
+
+1. Unduh dan pasang APK dari halaman [Releases](https://github.com/hudanugraha/ht-offline/releases/latest). Izinkan "pasang dari sumber tidak dikenal" jika diminta.
+2. Buka aplikasi, isi nama, lalu pilih channel. Izinkan mikrofon, perangkat sekitar, lokasi, dan notifikasi.
+3. Semua orang memilih **channel yang sama**. HP akan saling menemukan dalam beberapa detik.
+4. Tahan **PTT** untuk bicara, atau tekan **MODE** untuk pindah ke mode Telepon.
+
+### Syarat HP
+- Android 10 ke atas
 - Google Play Services (tidak jalan di Huawei/Honor tanpa Google)
 - Bluetooth dan Wi-Fi menyala; di Android 11 ke bawah GPS juga harus aktif
+- Jarak antar-HP sekitar puluhan meter, tergantung halangan. Makin banyak HP, makin jauh jangkauannya karena saling meneruskan.
 
-## Build dan pasang
+> Di HP Xiaomi, Oppo, Vivo, dan realme, matikan optimasi baterai dan izinkan Autostart untuk aplikasi ini supaya tetap jalan saat layar mati.
+
+---
+
+## Untuk pengembang
+
+### Build dan pasang
 ```
 gradlew.bat assembleDebug
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
-Atau salin `app-debug.apk` ke HP dan pasang manual.
 
-## Struktur
+### Screenshot
+Gambar di README dirender langsung dari layar aplikasi di komputer (tanpa HP/emulator) memakai [Paparazzi](https://github.com/cashapp/paparazzi):
+```
+gradlew.bat recordPaparazziDebug
+```
+Hasilnya ada di `app/src/test/snapshots/images`; salin ke `docs/screenshots`.
+
+### Struktur
 | Folder | Isi |
 |---|---|
-| `transport/` | `NearbyTransport`: advertise + discover, koneksi otomatis, relay (TTL 3, buang duplikat) |
-| `audio/` | `AudioEngine` (rekam/putar), `Opus` (MediaCodec), `Mixer` (jitter buffer + mixer per pengirim, nada), `AudioRouter` |
+| `transport/` | `NearbyTransport`: advertise + discover (Nearby Connections `P2P_CLUSTER`), koneksi otomatis, relay (TTL 3, buang duplikat) |
+| `audio/` | `AudioEngine` (rekam/putar, meter level), `Opus` (MediaCodec), `Mixer` (jitter buffer + mixer per pengirim, nada), `AudioRouter` |
 | `protocol/` | Format paket |
-| `service/` | `PttService` (Foreground Service + notifikasi), `HtEngine` (aturan giliran bicara) |
-| `ui/` | Layar Beranda, Channel, Pengaturan (Jetpack Compose) |
+| `service/` | `PttService` (Foreground Service + notifikasi), `HtEngine` (aturan giliran bicara, anggota, pindah TWS) |
+| `ui/` | Layar HT (`RadioScreen`), panel Suara dan daftar anggota (`Sheets`), Beranda dan Pengaturan (Jetpack Compose) |
 
-## Skenario uji
+### Skenario uji
 1. 2 HP bicara bergantian: suara jernih, jeda < 300 ms.
 2. 3 HP (A, B, C): A keluar, B dan C tetap bisa bicara.
 3. Relay: A dan C berjauhan, B di tengah, suara A sampai ke C (C melihat A "lewat relay").
 4. B dan C menekan PTT bersamaan: hanya satu yang tembus, yang lain dapat nada sibuk.
 5. Layar mati 10 menit: masih menerima suara.
-6. Ganti output saat dipakai: ketuk label SPK/TWS di layar utama, pilih loudspeaker, earpiece, headset kabel, atau TWS, lalu pilih mic (mic TWS/headset atau mic HP). Sambungkan TWS saat aplikasi terbuka: otomatis pindah ke TWS; lepaskan: kembali ke pilihan sebelumnya.
-6a. Ketuk ikon orang di LCD: daftar anggota dengan status langsung/relay, sedang bicara, mode PTT/TEL, dan mic mati.
-7. Mode Telepon dengan headset/TWS: dua orang bicara bersamaan, keduanya terdengar.
-8. Mode Telepon di loudspeaker: tidak ada gema/dengung; mic berhenti mengirim saat suara masuk.
-9. Campuran: A di mode PTT, B di mode Telepon. Keduanya saling dengar.
+6. Ganti output dari panel Suara; sambungkan TWS saat aplikasi terbuka: otomatis pindah ke TWS; lepaskan: kembali ke pilihan sebelumnya.
+7. Daftar anggota: status langsung/relay, sedang bicara, mode PTT/TEL, mic mati.
+8. Mode Telepon dengan headset/TWS: dua orang bicara bersamaan, keduanya terdengar.
+9. Mode Telepon di loudspeaker: tidak ada gema/dengung; mic berhenti mengirim saat suara masuk.
+10. Campuran: A di mode PTT, B di mode Telepon. Keduanya saling dengar.
 
-## Mode bicara
-- **PTT**: tahan tombol untuk bicara, satu orang dalam satu waktu.
-- **Telepon**: mic terus aktif, suara hanya dikirim saat terdeteksi bicara, semua bisa bicara
-  bersamaan. Ada tombol mute di layar dan di notifikasi.
-
-## Belum ada di prototipe
+### Belum ada
 Enkripsi, PTT dari tombol headset/TWS, panggilan pribadi, riwayat.

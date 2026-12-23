@@ -4,6 +4,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    // Render layar Compose ke PNG di komputer (tanpa HP/emulator), untuk screenshot README.
+    id("app.cash.paparazzi")
 }
 
 android {

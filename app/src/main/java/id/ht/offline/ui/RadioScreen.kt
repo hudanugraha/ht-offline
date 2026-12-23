@@ -10,6 +10,9 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateOf
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.drawBehind
@@ -135,7 +138,9 @@ fun RadioScreen(
             showHint = false
         }
     }
-    BackHandler(enabled = locked) { lastTouch = SystemClock.elapsedRealtime() }
+    if (LocalOnBackPressedDispatcherOwner.current != null) {
+        BackHandler(enabled = locked) { lastTouch = SystemClock.elapsedRealtime() }
+    }
 
     Box(
         Modifier
@@ -343,7 +348,7 @@ private fun Lcd(state: HtUiState, locked: Boolean, unlocking: Boolean, onMembers
     var inverted = false
     val message = when {
         state.transmitting -> {
-            val s = ((now - state.txSince) / 1000).coerceAtLeast(0)
+            val s = LocalPreviewLevels.current?.txSeconds ?: ((now - state.txSince) / 1000).coerceAtLeast(0)
             "▲ KAMU %02d:%02d".format(s / 60, s % 60) + if (incoming.isNotEmpty()) "  ▼ $incoming" else ""
         }
         state.selfSpeaking && incoming.isNotEmpty() -> "▲ KAMU  ▼ $incoming"
@@ -439,14 +444,19 @@ private fun Lcd(state: HtUiState, locked: Boolean, unlocking: Boolean, onMembers
 
 private const val SEGMENTS = 14
 
+/** Level tetap untuk pratinjau/screenshot (tanpa mesin suara). */
+internal data class PreviewLevels(val mic: Float, val rx: Float, val threshold: Float = 0f, val txSeconds: Long? = null)
+internal val LocalPreviewLevels = staticCompositionLocalOf<PreviewLevels?> { null }
+
 /** Meter MIC dan RX: dibaca dari mesin suara ±20 kali per detik, naik cepat lalu turun perlahan. */
 @Composable
 private fun Meters(fg: Color, showThreshold: Boolean) {
-    var mic by remember { mutableIntStateOf(0) }
-    var rx by remember { mutableIntStateOf(0) }
-    var thr by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    val preview = LocalPreviewLevels.current
+    var mic by remember { mutableIntStateOf(((preview?.mic ?: 0f) * SEGMENTS).toInt()) }
+    var rx by remember { mutableIntStateOf(((preview?.rx ?: 0f) * SEGMENTS).toInt()) }
+    var thr by remember { mutableIntStateOf(((preview?.threshold ?: 0f) * SEGMENTS).toInt()) }
+    LaunchedEffect(preview) {
+        while (preview == null) {
             val e = HtRuntime.engine
             val m = ((e?.micLevel ?: 0f) * SEGMENTS).toInt()
             val r = ((e?.rxLevel ?: 0f) * SEGMENTS).toInt()
@@ -743,6 +753,7 @@ private fun Modifier.dashedBorder(color: Color, enabled: Boolean): Modifier =
 
 @Composable
 private fun rememberBatteryLevel(): Int {
+    if (LocalInspectionMode.current) return 76 // pratinjau/screenshot
     val context = LocalContext.current
     var level by remember { mutableIntStateOf(-1) }
     DisposableEffect(context) {

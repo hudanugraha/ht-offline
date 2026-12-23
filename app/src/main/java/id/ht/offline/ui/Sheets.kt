@@ -104,7 +104,12 @@ private fun SectionLabel(text: String) {
 
 @Composable
 internal fun AudioSheet(state: HtUiState, onDismiss: () -> Unit) {
-    HtSheet(onDismiss) {
+    HtSheet(onDismiss) { AudioSheetContent(state) }
+}
+
+@Composable
+internal fun AudioSheetContent(state: HtUiState) {
+    Column {
         Text("Suara", fontSize = 17.sp, fontWeight = FontWeight.Bold)
 
         SectionLabel("OUTPUT · DENGAR LEWAT")
@@ -210,9 +215,14 @@ private fun initials(name: String): String {
 
 @Composable
 internal fun MembersSheet(state: HtUiState, onDismiss: () -> Unit) {
+    HtSheet(onDismiss) { MembersSheetContent(state) }
+}
+
+@Composable
+internal fun MembersSheetContent(state: HtUiState) {
     // Yang sedang bicara di atas, lalu urut nama.
     val list = state.members.sortedWith(compareBy<MemberUi>({ !it.speaking }, { it.name.lowercase() }))
-    HtSheet(onDismiss) {
+    Column {
         Text(
             "Channel %02d · %d orang".format(state.channel, state.members.size + 1),
             fontSize = 17.sp, fontWeight = FontWeight.Bold,
