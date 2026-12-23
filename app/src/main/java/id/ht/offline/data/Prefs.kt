@@ -2,10 +2,19 @@ package id.ht.offline.data
 
 import android.content.Context
 import id.ht.offline.audio.AudioRoute
+import java.io.File
 import kotlin.random.Random
 
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("ht", Context.MODE_PRIVATE)
+    private val avatarFile = File(context.filesDir, "avatar.jpg")
+
+    /** Foto avatar (JPEG persegi kecil), disimpan seperti nama. null = tanpa foto. */
+    var avatar: ByteArray?
+        get() = avatarFile.takeIf { it.exists() }?.readBytes()
+        set(v) {
+            if (v == null) avatarFile.delete() else avatarFile.writeBytes(v)
+        }
 
     /** ID acak per instalasi, dipakai untuk identitas di jaringan. */
     val myId: Int

@@ -312,7 +312,7 @@ private fun MemberRow(m: MemberUi) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val (bg, fg) = avatarColors(m.id)
-        Avatar(initialsOf(m.name), bg, fg, status = if (m.direct) DotDirect else DotRelay)
+        Avatar(m.avatar, m.name, bg to fg, status = if (m.direct) DotDirect else DotRelay)
         Column(Modifier.weight(1f)) {
             Text(
                 m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -351,7 +351,19 @@ private fun SelfRow(state: HtUiState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(initialsOf(state.myName), Color(0xFF3D4046), TextMain, status = null)
+        // Ketuk foto sendiri untuk menggantinya.
+        val pick = rememberAvatarPicker()
+        Box(Modifier.clickable(onClick = pick)) {
+            Avatar(state.myAvatar, state.myName, SelfAvatarColors, status = null)
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(Green),
+                contentAlignment = Alignment.Center,
+            ) { Text("✎", color = Color(0xFF0C2A17), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 "Kamu (${state.myName})", fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -371,14 +383,9 @@ private fun SelfRow(state: HtUiState) {
 }
 
 @Composable
-private fun Avatar(text: String, bg: Color, fg: Color, status: Color?) {
+private fun Avatar(image: ByteArray?, name: String, colors: Pair<Color, Color>, status: Color?) {
     Box(Modifier.size(40.dp)) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(bg),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
+        AvatarCircle(image, name, colors, 40.dp, fontSize = 14.sp)
         if (status != null) {
             Box(
                 Modifier

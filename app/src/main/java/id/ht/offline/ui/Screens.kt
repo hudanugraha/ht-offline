@@ -49,6 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -122,6 +125,8 @@ fun HtApp(
 private fun HomeScreen(prefs: Prefs, onJoin: (Int) -> Unit, onSettings: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(prefs.name) }
     var channel by rememberSaveable { mutableIntStateOf(prefs.channel) }
+    var avatar by remember { mutableStateOf(prefs.avatar) }
+    val pickAvatar = rememberAvatarPicker { avatar = it }
 
     Scaffold(
         topBar = {
@@ -140,6 +145,42 @@ private fun HomeScreen(prefs: Prefs, onJoin: (Int) -> Unit, onSettings: () -> Un
                 .fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Foto avatar: dipilih dari galeri, terlihat oleh semua orang di channel.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.clickable(onClick = pickAvatar)) {
+                    AvatarCircle(
+                        avatar, name.ifBlank { "?" },
+                        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer,
+                        72.dp,
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("✎", color = MaterialTheme.colorScheme.onPrimary, fontSize = 13.sp) }
+                }
+                Column {
+                    Text("Foto avatar", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Terlihat oleh semua orang di channel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        androidx.compose.material3.TextButton(onClick = pickAvatar) {
+                            Text(if (avatar == null) "Pilih dari galeri" else "Ganti")
+                        }
+                        if (avatar != null) {
+                            androidx.compose.material3.TextButton(onClick = { setAvatar(prefs, null); avatar = null }) {
+                                Text("Hapus")
+                            }
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(20) },

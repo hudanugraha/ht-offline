@@ -26,6 +26,11 @@ object PacketType {
     const val MEDIA_REQ: Byte = 11
 
     fun isChat(t: Byte) = t in CHAT_MSG..MEDIA_REQ
+
+    /** Foto avatar: [hash 4][JPEG]. Dikirim saat berganti, atau saat diminta. */
+    const val AVATAR: Byte = 12
+    /** Minta foto avatar seseorang: [id tujuan 4]. */
+    const val AVATAR_REQ: Byte = 13
 }
 
 /**

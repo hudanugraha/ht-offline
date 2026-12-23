@@ -43,8 +43,8 @@ class ScreenshotTest {
     val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, showSystemUi = false, maxPercentDifference = 0.1)
 
     private val members = listOf(
-        MemberUi(101, "Andi", direct = true, mode = TalkMode.PTT),
-        MemberUi(202, "Citra", direct = true, mode = TalkMode.OPEN_MIC),
+        MemberUi(101, "Andi", direct = true, mode = TalkMode.PTT, avatar = res("avatar_andi.jpg")),
+        MemberUi(202, "Citra", direct = true, mode = TalkMode.OPEN_MIC, avatar = res("avatar_citra.jpg")),
         MemberUi(303, "Dodi", direct = false, mode = TalkMode.OPEN_MIC, muted = true),
     )
 
@@ -55,14 +55,17 @@ class ScreenshotTest {
         members = members,
         routes = listOf(AudioRoute.SPEAKER, AudioRoute.EARPIECE, AudioRoute.BLUETOOTH),
         btName = "Galaxy Buds2",
+        myAvatar = res("avatar_budi.jpg"),
     )
 
     private fun shot(state: HtUiState, levels: PreviewLevels, locked: Boolean = false, sheet: (@Composable () -> Unit)? = null) {
         paparazzi.snapshot {
             CompositionLocalProvider(LocalPreviewLevels provides levels) {
-                Box(Modifier.fillMaxSize()) {
-                    RadioScreen(state, locked = locked, onLockChange = {}, onChannelStep = {}, onMenu = {})
-                    if (sheet != null) SheetFrame(sheet)
+                WithResultRegistry {
+                    Box(Modifier.fillMaxSize()) {
+                        RadioScreen(state, locked = locked, onLockChange = {}, onChannelStep = {}, onMenu = {})
+                        if (sheet != null) SheetFrame(sheet)
+                    }
                 }
             }
         }

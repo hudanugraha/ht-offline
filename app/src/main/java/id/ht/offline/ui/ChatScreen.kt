@@ -135,7 +135,8 @@ internal fun ChatContent(state: HtUiState, chat: ChatUiState, onBack: () -> Unit
                     )
                 }
             }
-            items(chat.items, key = { it.id }) { MessageRow(it, onOpen = { m -> viewing = m }) }
+            val avatars = state.members.associate { it.id to it.avatar }
+            items(chat.items, key = { it.id }) { MessageRow(it, avatars[it.origin], onOpen = { m -> viewing = m }) }
         }
 
         InputBar()
@@ -207,18 +208,14 @@ private fun SyncBanner(chat: ChatUiState) {
 private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
 
 @Composable
-private fun MessageRow(m: ChatItem, onOpen: (ChatItem) -> Unit) {
+private fun MessageRow(m: ChatItem, avatar: ByteArray?, onOpen: (ChatItem) -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
         if (!m.mine) {
-            val (bg, fg) = avatarColors(m.origin)
-            Box(
-                Modifier.size(28.dp).clip(CircleShape).background(bg),
-                contentAlignment = Alignment.Center,
-            ) { Text(initialsOf(m.name), color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            AvatarCircle(avatar, m.name, avatarColors(m.origin), 28.dp, fontSize = 11.sp)
             Spacer(Modifier.width(6.dp))
         }
         Column(

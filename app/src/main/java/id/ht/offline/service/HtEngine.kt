@@ -10,6 +10,7 @@ import id.ht.offline.chat.ChatManager
 import id.ht.offline.audio.AudioRoute
 import id.ht.offline.audio.AudioRouter
 import id.ht.offline.audio.Tones
+import id.ht.offline.data.Avatar
 import id.ht.offline.data.Prefs
 import id.ht.offline.data.TalkMode
 import id.ht.offline.protocol.Packet
@@ -26,6 +27,8 @@ data class MemberUi(
     /** null = belum diketahui (HP lama atau HELLO belum sampai). */
     val mode: TalkMode? = null,
     val muted: Boolean = false,
+    /** Foto avatar (JPEG), bila sudah diterima. */
+    val avatar: ByteArray? = null,
 )
 
 enum class NoticeKind { JOIN, LEAVE, LOST }
@@ -59,6 +62,7 @@ data class HtUiState(
     /** Pengaturan khusus TWS. */
     val twsModeButton: Boolean = true,
     val modeVoice: Boolean = true,
+    val myAvatar: ByteArray? = null,
 )
 
 /** Jembatan sederhana antara service dan UI. */
@@ -86,6 +90,12 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
     private val transport = NearbyTransport(context, myId, myName, channel, this)
     private val main = Handler(Looper.getMainLooper())
     private val twsButton = TwsButton(context) { main.post { toggleModeFromTws() } }
+    // Foto avatar: punya sendiri, dan milik orang lain (disimpan per ID, tetap ada walau mereka keluar-masuk).
+    @Volatile private var myAvatar: ByteArray? = prefs.avatar
+    @Volatile private var myAvatarHash = Avatar.hash(myAvatar)
+    private val avatars = HashMap<Int, Pair<Int, ByteArray>>()
+    private val avatarAsked = HashMap<Int, Long>()
+    @Volatile private var avatarSentAt = 0L
     private val voicePtt by lazy { loadPcm(R.raw.voice_ptt) }
     private val voiceOpenMic by lazy { loadPcm(R.raw.voice_open_mic) }
     /** Chat sementara channel ini. */
@@ -148,6 +158,7 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
             phoneMic = prefs.phoneMic,
             twsModeButton = prefs.twsModeButton,
             modeVoice = prefs.modeVoice,
+            myAvatar = myAvatar,
         )
         updateTwsButton()
         if (mode == TalkMode.OPEN_MIC) startOpenMic()
@@ -227,6 +238,24 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
         }
         HtRuntime.state.update { it.copy(muted = muted) }
         sendHello()
+    }
+
+    /** Ganti foto avatar (null = hapus) dan kabari semua orang. */
+    fun setAvatar(bytes: ByteArray?) {
+        myAvatar = bytes
+        myAvatarHash = Avatar.hash(bytes)
+        HtRuntime.state.update { it.copy(myAvatar = bytes) }
+        sendAvatar(force = true)
+        sendHello()
+    }
+
+    private fun sendAvatar(force: Boolean = false) {
+        val bytes = myAvatar ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - avatarSentAt < 3000) return // banyak yang minta sekaligus: kirim sekali saja
+        avatarSentAt = now
+        val payload = java.nio.ByteBuffer.allocate(4 + bytes.size).putInt(myAvatarHash).put(bytes).array()
+        transport.send(Packet.create(PacketType.AVATAR, myId, payload = payload))
     }
 
     /** Pilih mic: true = mic HP, false = mic TWS/headset (ikut output). */
@@ -345,7 +374,7 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
             } else {
                 val m = members.getOrPut(packet.origin) { Member("…", now) }
                 m.lastSeen = now
-                if (packet.type == PacketType.HELLO) parseHello(m, packet.payload)
+                if (packet.type == PacketType.HELLO) parseHello(packet.origin, m, packet.payload)
                 else if (packet.type == PacketType.AUDIO_OPEN) m.mode = TalkMode.OPEN_MIC
                 else if (packet.type == PacketType.TALK_START || packet.type == PacketType.AUDIO) m.mode = TalkMode.PTT
                 announceIfNeeded(m, now)
@@ -358,6 +387,17 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
         }
         if (PacketType.isChat(packet.type)) {
             chat.onPacket(packet, fromEndpoint)
+            return
+        }
+        if (packet.type == PacketType.AVATAR && packet.payload.size > 4) {
+            val hash = java.nio.ByteBuffer.wrap(packet.payload).int
+            val jpeg = packet.payload.copyOfRange(4, packet.payload.size)
+            synchronized(lock) { avatars[packet.origin] = hash to jpeg }
+            publishMembers()
+            return
+        }
+        if (packet.type == PacketType.AVATAR_REQ && packet.payload.size >= 4) {
+            if (java.nio.ByteBuffer.wrap(packet.payload).int == myId) sendAvatar()
             return
         }
         when (packet.type) {
@@ -438,10 +478,11 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
     private fun sendHello() {
         val name = myName.toByteArray(Charsets.UTF_8)
         val flags = (if (mode == TalkMode.OPEN_MIC) 1 else 0) or (if (muted) 2 else 0)
-        transport.send(Packet.create(PacketType.HELLO, myId, payload = name + byteArrayOf(0, flags.toByte())))
+        val hash = java.nio.ByteBuffer.allocate(4).putInt(myAvatarHash).array()
+        transport.send(Packet.create(PacketType.HELLO, myId, payload = name + byteArrayOf(0, flags.toByte()) + hash))
     }
 
-    private fun parseHello(m: Member, payload: ByteArray) {
+    private fun parseHello(id: Int, m: Member, payload: ByteArray) {
         val zero = payload.indexOf(0.toByte())
         if (zero < 0) { // format lama: hanya nama
             m.name = payload.toString(Charsets.UTF_8)
@@ -453,6 +494,22 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
             m.mode = if (flags and 1 != 0) TalkMode.OPEN_MIC else TalkMode.PTT
             m.muted = flags and 2 != 0
         }
+        if (zero + 6 <= payload.size) {
+            val hash = java.nio.ByteBuffer.wrap(payload, zero + 2, 4).int
+            when {
+                hash == 0 -> avatars.remove(id)
+                avatars[id]?.first != hash -> askAvatar(id)
+            }
+        }
+    }
+
+    /** Dipanggil di dalam synchronized(lock). Minta ulang paling cepat tiap 10 detik per orang. */
+    private fun askAvatar(id: Int) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - (avatarAsked[id] ?: 0L) < 10_000) return
+        avatarAsked[id] = now
+        val payload = java.nio.ByteBuffer.allocate(4).putInt(id).array()
+        transport.send(Packet.create(PacketType.AVATAR_REQ, myId, payload = payload))
     }
 
     private val tick = object : Runnable {
@@ -490,7 +547,7 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
             val speakingIds = openSpeakers.filterValues { now - it <= SPEAKING_MS }.keys +
                 listOfNotNull(talker)
             val list = members.map { (id, m) ->
-                MemberUi(id, m.name, id in directIds, id in speakingIds, m.mode, m.muted)
+                MemberUi(id, m.name, id in directIds, id in speakingIds, m.mode, m.muted, avatars[id]?.second)
             }
                 .sortedBy { it.name.lowercase() }
             val speakers = list.filter { it.speaking }.map { it.name }
