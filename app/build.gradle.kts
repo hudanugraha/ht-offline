@@ -23,7 +23,13 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Dikecilkan R8 supaya APK rilis ringan diunduh.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Prototipe: ditandatangani kunci debug supaya bisa langsung dipasang.
+            // Ganti dengan kunci rilis sendiri sebelum disebar luas.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -51,6 +57,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.core:core-ktx:1.17.0")
+    // Play Services membawa Fragment lama; versi ini dibutuhkan agar permintaan izin berjalan benar.
+    implementation("androidx.fragment:fragment-ktx:1.8.8")
 
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
