@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import id.ht.offline.R
 import id.ht.offline.audio.AudioEngine
+import id.ht.offline.chat.ChatManager
 import id.ht.offline.audio.AudioRoute
 import id.ht.offline.audio.AudioRouter
 import id.ht.offline.audio.Tones
@@ -87,6 +88,15 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
     private val twsButton = TwsButton(context) { main.post { toggleModeFromTws() } }
     private val voicePtt by lazy { loadPcm(R.raw.voice_ptt) }
     private val voiceOpenMic by lazy { loadPcm(R.raw.voice_open_mic) }
+    /** Chat sementara channel ini. */
+    val chat = ChatManager(
+        context, channel, myId, myName, transport,
+        audioBusy = {
+            transmitting || HtRuntime.state.value.selfSpeaking ||
+                synchronized(lock) { talker != null || openSpeakers.isNotEmpty() }
+        },
+        directPeers = { synchronized(lock) { direct.keys.toList() } },
+    )
 
     private class Member(
         var name: String,
@@ -147,6 +157,7 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
     fun stop() {
         main.removeCallbacksAndMessages(null)
         twsButton.release()
+        chat.stop()
         if (transmitting) {
             transmitting = false
             audio.stopTx()
@@ -345,6 +356,10 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
             publishMembers()
             return
         }
+        if (PacketType.isChat(packet.type)) {
+            chat.onPacket(packet, fromEndpoint)
+            return
+        }
         when (packet.type) {
             PacketType.TALK_START -> onRemoteTalk(packet.origin, now)
             PacketType.AUDIO -> {
@@ -398,6 +413,8 @@ class HtEngine(private val context: Context, val channel: Int) : NearbyTransport
 
     override fun onPeersChanged(direct: Map<String, NearbyTransport.PeerInfo>) {
         val now = SystemClock.elapsedRealtime()
+        val added = synchronized(lock) { direct.keys - this.direct.keys }
+        added.forEach { chat.onPeerConnected(it) } // tukar riwayat chat dengan tetangga baru
         synchronized(lock) {
             this.direct = direct
             for (p in direct.values) {

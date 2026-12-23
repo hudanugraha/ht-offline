@@ -61,7 +61,7 @@ import id.ht.offline.data.Prefs
 import id.ht.offline.service.HtRuntime
 import id.ht.offline.service.HtUiState
 
-private enum class Page { MAIN, MENU, SETTINGS }
+private enum class Page { MAIN, MENU, SETTINGS, CHAT }
 
 @Composable
 fun HtApp(
@@ -81,6 +81,10 @@ fun HtApp(
         Page.SETTINGS -> {
             BackHandler { page = if (state.running) Page.MENU else Page.MAIN }
             SettingsScreen(state, prefs, onBatteryExemption, onBack = { page = if (state.running) Page.MENU else Page.MAIN })
+        }
+        Page.CHAT -> {
+            LaunchedEffect(state.running) { if (!state.running) page = Page.MAIN }
+            ChatScreen(state, onBack = { page = Page.MAIN })
         }
         Page.MENU -> {
             LaunchedEffect(state.running) { if (!state.running) page = Page.MAIN }
@@ -103,6 +107,7 @@ fun HtApp(
                     onLockChange = { locked = it },
                     onChannelStep = onChannelStep,
                     onMenu = { page = Page.MENU },
+                    onChat = { page = Page.CHAT },
                 )
             } else {
                 HomeScreen(prefs, onJoin, onSettings = { page = Page.SETTINGS })

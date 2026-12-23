@@ -15,7 +15,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.core.app.ActivityOptionsCompat
 import app.cash.paparazzi.DeviceConfig
+import id.ht.offline.chat.ChatItem
+import id.ht.offline.chat.ChatKind
+import id.ht.offline.chat.ChatRuntime
+import id.ht.offline.chat.ChatSync
+import id.ht.offline.chat.ChatUiState
 import app.cash.paparazzi.Paparazzi
 import id.ht.offline.audio.AudioRoute
 import id.ht.offline.data.TalkMode
@@ -59,7 +69,16 @@ class ScreenshotTest {
     }
 
     @Test
-    fun ptt_receive() = shot(
+    fun ptt_receive() {
+        ChatRuntime.state.value = ChatUiState(unread = 3)
+        try {
+            shotReceive()
+        } finally {
+            ChatRuntime.state.value = ChatUiState()
+        }
+    }
+
+    private fun shotReceive() = shot(
         base.copy(talker = "Andi", speakers = listOf("Andi"), members = members.map { it.copy(speaking = it.id == 101) }),
         PreviewLevels(mic = 0f, rx = 0.72f),
     )
@@ -101,6 +120,65 @@ class ScreenshotTest {
         )
         shot(s, PreviewLevels(0.1f, 0.5f, 0.36f)) { MembersSheetContent(s) }
     }
+
+    private fun chatItem(
+        id: Long, origin: Int, name: String, minute: Int, kind: ChatKind = ChatKind.TEXT, text: String = "",
+        mine: Boolean = false, thumb: ByteArray? = null, file: String? = null, progress: Float = 1f,
+        duration: Int = 0, w: Int = 0, h: Int = 0, size: Int = 0,
+    ) = ChatItem(
+        id, origin, name, 1_766_540_000_000L + minute * 60_000L, kind, text, mine, thumb, file, progress,
+        duration, w, h, size,
+    )
+
+    private val chatItems = listOf(
+        chatItem(1, 101, "Andi", 12, text = "Rute lewat jalur utara, kumpul di pos 2 ya"),
+        chatItem(2, 202, "Citra", 14, ChatKind.IMAGE, thumb = res("thumb_photo.jpg"), file = "x", w = 1280, h = 860),
+        chatItem(3, 202, "Citra", 14, text = "Ini titik kumpulnya"),
+        chatItem(
+            4, 303, "Dodi", 16, ChatKind.VIDEO, thumb = res("thumb_video.jpg"),
+            progress = 0.42f, duration = 18_000, w = 640, h = 360, size = 2_100_000,
+        ),
+        chatItem(5, 77, "Budi", 17, text = "Siap, otw ke sana", mine = true),
+    )
+
+    @Test
+    fun chat() = paparazzi.snapshot {
+        WithResultRegistry { ChatContent(
+            base.copy(speakers = listOf("Andi")),
+            ChatUiState(chatItems, sync = ChatSync("Andi", 18, 18, done = true)),
+            onBack = {},
+        ) }
+    }
+
+    @Test
+    fun chat_sync() = paparazzi.snapshot {
+        WithResultRegistry { ChatContent(
+            base,
+            ChatUiState(
+                listOf(chatItems[0], chatItems[1].copy(file = null, progress = 0.1f, size = 210_000)),
+                sync = ChatSync("Andi", 12, 18, done = false),
+            ),
+            onBack = {},
+        ) }
+    }
+}
+
+private fun res(name: String): ByteArray? = ScreenshotTest::class.java.classLoader?.getResourceAsStream(name)?.use { it.readBytes() }
+
+/** Layar chat memakai pemilih foto; di screenshot cukup registry kosong. */
+@Composable
+private fun WithResultRegistry(content: @Composable () -> Unit) {
+    val owner = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?,
+            ) = Unit
+        }
+    }
+    CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner, content = content)
 }
 
 /** Tiruan bottom sheet (ModalBottomSheet terbuka di jendela terpisah yang tidak ikut dirender). */

@@ -10,6 +10,14 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import id.ht.offline.chat.ChatItem
+import id.ht.offline.chat.ChatKind
+import id.ht.offline.chat.ChatRuntime
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -112,7 +120,9 @@ fun RadioScreen(
     onLockChange: (Boolean) -> Unit,
     onChannelStep: (Int) -> Unit,
     onMenu: () -> Unit,
+    onChat: () -> Unit = {},
 ) {
+    val chat by ChatRuntime.state.collectAsState()
     val haptic = LocalHapticFeedback.current
     val unlockProgress = remember { Animatable(0f) }
     val unlocking = unlockProgress.value > 0f
@@ -205,7 +215,7 @@ fun RadioScreen(
                     )
                 }
 
-                LedRow(state, enabled = !locked, onAudio = { sheet = Sheet.AUDIO })
+                LedRow(state, enabled = !locked, onAudio = { sheet = Sheet.AUDIO }, chatUnread = chat.unread, onChat = onChat)
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     HwButton("CH ▲", Modifier.weight(1f), enabled = !locked) { onChannelStep(+1) }
@@ -311,6 +321,25 @@ fun RadioScreen(
                     )
                 }
             }
+        }
+
+        // Pesan chat baru tampil 4 detik di atas tombol besar.
+        var shownToast by remember { mutableStateOf<ChatItem?>(null) }
+        LaunchedEffect(chat.toast?.id) {
+            val t = chat.toast ?: return@LaunchedEffect
+            shownToast = t
+            delay(4000)
+            shownToast = null
+            HtRuntime.engine?.chat?.clearToast()
+        }
+        shownToast?.let {
+            ChatToast(
+                it,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 140.dp, start = 8.dp, end = 8.dp)
+                    .clickable(enabled = !locked, onClick = onChat),
+            )
         }
     }
 }
@@ -514,7 +543,7 @@ private fun Tag(text: String, color: Color) {
 }
 
 @Composable
-private fun LedRow(state: HtUiState, enabled: Boolean, onAudio: () -> Unit) {
+private fun LedRow(state: HtUiState, enabled: Boolean, onAudio: () -> Unit, chatUnread: Int, onChat: () -> Unit) {
     val rx = state.speakers.isNotEmpty()
     val tx = state.transmitting || state.selfSpeaking
     val third = if (state.mode == TalkMode.OPEN_MIC) {
@@ -528,6 +557,7 @@ private fun LedRow(state: HtUiState, enabled: Boolean, onAudio: () -> Unit) {
         Led("RX", if (rx) Color(0xFF3CCF5A) else LedOff)
         Led("TX", if (tx) Color(0xFFFF4B3E) else LedOff)
         if (third != null) Led(third.first, third.second)
+        ChatChip(chatUnread, enabled, onChat)
         // Ketuk untuk memilih output dan mic.
         Row(
             Modifier
@@ -550,6 +580,61 @@ private fun LedRow(state: HtUiState, enabled: Boolean, onAudio: () -> Unit) {
                 color = LabelText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             )
         }
+    }
+}
+
+/** Tombol CHAT dengan jumlah pesan belum dibaca. */
+@Composable
+private fun ChatChip(unread: Int, enabled: Boolean, onClick: () -> Unit) {
+    Box {
+        Row(
+            Modifier
+                .padding(top = 6.dp, end = 6.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xFF1F3550))
+                .dashedBorder(Color(0xFF7FB5FF), enabled)
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("CHAT", color = Color(0xFFCFE3FF), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        if (unread > 0) {
+            Text(
+                if (unread > 99) "99+" else "$unread",
+                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFE5484D))
+                    .padding(horizontal = 5.dp),
+            )
+        }
+    }
+}
+
+/** Pesan chat masuk tampil sekilas di layar HT. */
+@Composable
+private fun ChatToast(item: ChatItem, modifier: Modifier) {
+    val preview = when (item.kind) {
+        ChatKind.TEXT -> item.text
+        ChatKind.IMAGE -> "mengirim gambar"
+        ChatKind.VIDEO -> "mengirim video"
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF1F3550))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(item.name + ": ") }
+                append(preview)
+            },
+            color = Color(0xFFE4EEFF), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

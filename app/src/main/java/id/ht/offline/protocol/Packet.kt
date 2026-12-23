@@ -12,6 +12,20 @@ object PacketType {
     const val AUDIO_OPEN: Byte = 5
     /** Pamit: dikirim saat pengguna keluar channel. */
     const val LEAVE: Byte = 6
+
+    // Chat. Lihat chat/ChatManager.kt.
+    /** Satu pesan chat (teks, atau keterangan gambar/video + pratinjau kecil). seq=1: kiriman salin-riwayat. */
+    const val CHAT_MSG: Byte = 7
+    /** Daftar pesan yang sudah dimiliki; penerima membalas dengan yang belum ada. */
+    const val CHAT_SYNC: Byte = 8
+    /** Pemberitahuan berapa pesan riwayat yang akan dikirim. */
+    const val CHAT_SYNC_INFO: Byte = 9
+    /** Potongan isi gambar/video. */
+    const val MEDIA_CHUNK: Byte = 10
+    /** Minta ulang potongan yang belum diterima. */
+    const val MEDIA_REQ: Byte = 11
+
+    fun isChat(t: Byte) = t in CHAT_MSG..MEDIA_REQ
 }
 
 /**
@@ -42,8 +56,9 @@ class Packet(
         const val TTL_OFFSET = 9
         const val DEFAULT_TTL = 3
 
-        fun create(type: Byte, origin: Int, seq: Int = 0, payload: ByteArray = ByteArray(0)) =
-            Packet(type, Random.nextLong(), DEFAULT_TTL, origin, seq, payload)
+        /** @param ttl 1 = hanya untuk tetangga langsung, tidak diteruskan. */
+        fun create(type: Byte, origin: Int, seq: Int = 0, payload: ByteArray = ByteArray(0), ttl: Int = DEFAULT_TTL) =
+            Packet(type, Random.nextLong(), ttl, origin, seq, payload)
 
         fun decode(bytes: ByteArray): Packet? {
             if (bytes.size < HEADER) return null

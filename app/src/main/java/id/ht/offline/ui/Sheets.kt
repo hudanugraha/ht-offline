@@ -257,7 +257,7 @@ private val AvatarColors = listOf(
     Color(0xFFE0D27F) to Color(0xFF3A3307),
 )
 
-private fun initials(name: String): String {
+internal fun initialsOf(name: String): String {
     val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     return when {
         parts.isEmpty() -> "?"
@@ -265,6 +265,8 @@ private fun initials(name: String): String {
         else -> "${parts[0].first()}${parts[1].first()}"
     }.uppercase()
 }
+
+internal fun avatarColors(id: Int) = AvatarColors[Math.floorMod(id, AvatarColors.size)]
 
 @Composable
 internal fun MembersSheet(state: HtUiState, onDismiss: () -> Unit) {
@@ -309,8 +311,8 @@ private fun MemberRow(m: MemberUi) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val (bg, fg) = AvatarColors[Math.floorMod(m.id, AvatarColors.size)]
-        Avatar(initials(m.name), bg, fg, status = if (m.direct) DotDirect else DotRelay)
+        val (bg, fg) = avatarColors(m.id)
+        Avatar(initialsOf(m.name), bg, fg, status = if (m.direct) DotDirect else DotRelay)
         Column(Modifier.weight(1f)) {
             Text(
                 m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -349,7 +351,7 @@ private fun SelfRow(state: HtUiState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(initials(state.myName), Color(0xFF3D4046), TextMain, status = null)
+        Avatar(initialsOf(state.myName), Color(0xFF3D4046), TextMain, status = null)
         Column(Modifier.weight(1f)) {
             Text(
                 "Kamu (${state.myName})", fontSize = 15.sp, fontWeight = FontWeight.Bold,

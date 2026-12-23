@@ -40,7 +40,13 @@
 - **Pilih suara dan mic**: loudspeaker, earpiece, headset kabel, atau TWS. Mic bisa pakai mic TWS/headset atau mic HP. TWS yang baru tersambung otomatis dipakai.
 - **Khusus TWS**: tekan play/pause di TWS untuk pindah PTT ↔ Open Mic, dengan pengumuman suara "Push To Talk aktif" / "Open Mic aktif". Pengaturannya hanya muncul saat memakai TWS.
 - **Daftar anggota**: siapa saja di channel, terhubung langsung atau lewat relay, siapa yang sedang bicara, mode PTT/Telepon, dan siapa yang mic-nya mati.
+- **Chat channel**: kirim teks, gambar, dan video (maks 30 detik) ke semua orang di channel. Orang yang baru masuk otomatis menerima riwayat chat dari awal. Semua tersimpan sementara dan terhapus saat keluar channel.
 - **LOCK**: layar tetap menyala, semua tombol terkunci, panel notifikasi tidak bisa dibuka. Tahan LOCK 2 detik untuk membuka. PTT lewat tombol volume tetap bisa.
+
+<p align="center">
+  <img src="docs/screenshots/chat.png" width="200" alt="Jendela chat">
+  <img src="docs/screenshots/chat_sync.png" width="200" alt="Riwayat chat disalin untuk pengguna baru">
+</p>
 
 ## Cara pakai
 
@@ -97,6 +103,12 @@ Hasilnya ada di `app/src/test/snapshots/images`; salin ke `docs/screenshots`.
 
 ### Suara pengumuman
 `res/raw/voice_ptt.pcm` dan `voice_open_mic.pcm`: PCM 16-bit little-endian, 48 kHz mono. Dibuat dengan ElevenLabs (suara "Dila"), lalu dirapikan dengan ffmpeg (potong hening, samakan volume).
+
+### Chat
+`chat/ChatManager.kt`. Setiap HP menyimpan salinan semua pesan selama ia di channel (file di cache, dihapus saat keluar).
+- **Salin riwayat**: saat tersambung dengan tetangga baru, kedua HP bertukar daftar ID pesan (`CHAT_SYNC`) lalu mengirim yang belum dimiliki lawannya. Riwayat tetap ada selama minimal satu orang masih di channel.
+- **Gambar/video**: dikompres dulu (`MediaPrep`: gambar 1280 px, video maks 30 detik 360p lewat Media3 Transformer), lalu dikirim dalam potongan 30 KB (`MEDIA_CHUNK`) dengan jeda, diperlambat saat ada yang bicara agar suara tetap lancar. Pratinjau kecil ikut di pesan. Potongan yang macet diminta ulang (`MEDIA_REQ`).
+- **Batas memori**: 200 MB per channel; bila penuh, file paling lama dibuang (teks tidak).
 
 ### Belum ada
 Enkripsi, PTT dari tombol headset/TWS, panggilan pribadi, riwayat.

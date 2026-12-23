@@ -93,6 +93,14 @@ class NearbyTransport(
         sendRaw(packet.encode(), exclude = null)
     }
 
+    /** Kirim ke satu tetangga langsung saja. */
+    fun sendTo(endpointId: String, packet: Packet) {
+        synchronized(seen) { seen[packet.msgId] = true }
+        if (!connected.containsKey(endpointId)) return
+        client.sendPayload(endpointId, Payload.fromBytes(packet.encode()))
+            .addOnFailureListener { Log.w(TAG, "sendPayload gagal: ${it.message}") }
+    }
+
     private fun sendRaw(bytes: ByteArray, exclude: String?) {
         val targets = connected.keys.filter { it != exclude }
         if (targets.isEmpty()) return
