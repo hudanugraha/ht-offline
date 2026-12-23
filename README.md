@@ -108,7 +108,7 @@ Hasilnya ada di `app/src/test/snapshots/images`; salin ke `docs/screenshots`.
 ### Chat
 `chat/ChatManager.kt`. Setiap HP menyimpan salinan semua pesan selama ia di channel (file di cache, dihapus saat keluar).
 - **Salin riwayat**: saat tersambung dengan tetangga baru, kedua HP bertukar daftar ID pesan (`CHAT_SYNC`) lalu mengirim yang belum dimiliki lawannya. Riwayat tetap ada selama minimal satu orang masih di channel.
-- **Gambar/video**: dikompres dulu (`MediaPrep`: gambar 1280 px, video maks 30 detik 360p lewat Media3 Transformer), lalu dikirim dalam potongan 30 KB (`MEDIA_CHUNK`) dengan jeda, diperlambat saat ada yang bicara agar suara tetap lancar. Pratinjau kecil ikut di pesan. Potongan yang macet diminta ulang (`MEDIA_REQ`).
+- **Gambar/video**: dikompres dulu (`MediaPrep`: gambar 1280 px, video maks 30 detik 360p lewat Media3 Transformer), lalu dikirim dalam potongan 30 KB (`MEDIA_CHUNK`). Kecepatannya mengikuti jalur: potongan berikutnya dikirim begitu Nearby mengonfirmasi potongan sebelumnya terkirim (maks 3 di jalan). Saat ada yang bicara, hanya 1 potongan di jalan plus jeda, agar suara tetap lancar. Pratinjau kecil ikut di pesan. Potongan yang macet diminta ulang (`MEDIA_REQ`).
 - **Batas memori**: 200 MB per channel; bila penuh, file paling lama dibuang (teks tidak).
 
 ### Foto avatar

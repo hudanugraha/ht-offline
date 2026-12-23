@@ -18,6 +18,7 @@ import java.util.BitSet
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 /** Jembatan chat ke UI. */
@@ -333,15 +334,43 @@ class ChatManager(
         while (running) {
             try {
                 val next = high.pollFirst() ?: low.poll(200, TimeUnit.MILLISECONDS) ?: continue
-                if (next.to == null) transport.send(next.packet) else transport.sendTo(next.to, next.packet)
-                if (next.packet.type == PacketType.MEDIA_CHUNK) {
-                    // ±200 KB/detik; jauh lebih pelan saat ada yang bicara supaya suara tidak tersendat.
-                    Thread.sleep(if (audioBusy()) 400 else 150)
+                if (next.packet.type != PacketType.MEDIA_CHUNK) {
+                    if (next.to == null) transport.send(next.packet) else transport.sendTo(next.to, next.packet)
+                    continue
                 }
+                // Potongan file: kirim secepat jalur sanggup, tapi jangan menumpuk antrean di Nearby.
+                // Sepi: boleh beberapa potongan sekaligus di jalan. Ada yang bicara: satu per satu dan diberi
+                // jeda, supaya paket suara tidak tertahan di belakang potongan file.
+                val busy = audioBusy()
+                waitWindow(if (busy) 1 else WINDOW)
+                inFlight.incrementAndGet()
+                transport.sendTracked(next.packet, next.to) {
+                    inFlight.updateAndGet { maxOf(0, it - 1) }
+                    synchronized(flight) { flight.notifyAll() }
+                }
+                if (busy) Thread.sleep(250)
             } catch (_: InterruptedException) {
                 return
             } catch (e: Exception) {
                 Log.w(TAG, "kirim chat gagal", e)
+            }
+        }
+    }
+
+    private val inFlight = AtomicInteger(0)
+    private val flight = Object()
+
+    /** Tunggu sampai potongan yang masih di jalan kurang dari [max]. Maks 4 detik, jaga-jaga konfirmasi hilang. */
+    private fun waitWindow(max: Int) {
+        val deadline = SystemClock.elapsedRealtime() + 4000
+        synchronized(flight) {
+            while (inFlight.get() >= max) {
+                val left = deadline - SystemClock.elapsedRealtime()
+                if (left <= 0) {
+                    inFlight.set(0)
+                    return
+                }
+                flight.wait(minOf(left, 100))
             }
         }
     }
@@ -359,6 +388,8 @@ class ChatManager(
     companion object {
         private const val TAG = "HtChat"
         const val CHUNK = 30_000
+        /** Potongan file yang boleh sekaligus di jalan saat tidak ada yang bicara. */
+        private const val WINDOW = 3
         const val MAX_TEXT = 2000
         const val MAX_BYTES = 200L * 1024 * 1024
     }

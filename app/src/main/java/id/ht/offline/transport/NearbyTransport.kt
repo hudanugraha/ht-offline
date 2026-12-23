@@ -83,6 +83,7 @@ class NearbyTransport(
         client.stopAllEndpoints()
         connected.clear()
         pending.clear()
+        tracked.clear()
         discovered.clear()
         worker.shutdownNow()
     }
@@ -99,6 +100,30 @@ class NearbyTransport(
         if (!connected.containsKey(endpointId)) return
         client.sendPayload(endpointId, Payload.fromBytes(packet.encode()))
             .addOnFailureListener { Log.w(TAG, "sendPayload gagal: ${it.message}") }
+    }
+
+    /** Paket yang sedang dikirim dan ditunggu konfirmasinya: payloadId → (sisa tujuan, selesai). */
+    private class Tracked(var remaining: Int, val done: () -> Unit)
+    private val tracked = ConcurrentHashMap<Long, Tracked>()
+
+    /**
+     * Kirim lalu panggil [done] setelah Nearby selesai mengirim ke semua tujuan (berhasil atau gagal).
+     * Dipakai untuk potongan file, supaya kecepatan kirim mengikuti kecepatan jalur yang sebenarnya.
+     */
+    fun sendTracked(packet: Packet, to: String?, done: () -> Unit) {
+        synchronized(seen) { seen[packet.msgId] = true }
+        val targets = if (to != null) listOf(to).filter { connected.containsKey(it) } else connected.keys.toList()
+        if (targets.isEmpty()) {
+            done()
+            return
+        }
+        val payload = Payload.fromBytes(packet.encode())
+        tracked[payload.id] = Tracked(targets.size, done)
+        client.sendPayload(targets, payload)
+            .addOnFailureListener {
+                Log.w(TAG, "sendPayload gagal: ${it.message}")
+                tracked.remove(payload.id)?.done?.invoke()
+            }
     }
 
     private fun sendRaw(bytes: ByteArray, exclude: String?) {
@@ -263,7 +288,12 @@ class NearbyTransport(
             worker.execute { handleIncoming(bytes, endpointId) }
         }
 
-        override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) = Unit
+        override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
+            if (update.status == PayloadTransferUpdate.Status.IN_PROGRESS) return
+            val t = tracked[update.payloadId] ?: return
+            val finished = synchronized(t) { --t.remaining <= 0 }
+            if (finished && tracked.remove(update.payloadId) != null) t.done()
+        }
     }
 
     private fun handleIncoming(bytes: ByteArray, from: String) {
